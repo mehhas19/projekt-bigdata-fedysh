@@ -1,7 +1,7 @@
 # Uber kontra żółta taksówka — kto zarabia na kursie w Nowym Jorku?
 
 Projekt zaliczeniowy, przedmiot **Wstęp do BIG DATA – lab** (temat 13).
-**Autor:** Mykhailo Fedysh · nr albumu: **ALBUM_NR** · kierunek: Informatyka, specjalizacja Technologie Webowe i IoT.
+**Autor:** Mykhailo Fedysh · nr albumu: **22643** · kierunek: Informatyka, specjalizacja Technologie Webowe i Internet rzeczy.
 
 ## Pytanie badawcze
 
