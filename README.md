@@ -3,7 +3,7 @@
 Projekt zaliczeniowy, przedmiot **Wstęp do BIG DATA – lab** (temat 13).
 **Autor:** Mykhailo Fedysh · nr albumu: **22643** · kierunek: Informatyka, specjalizacja Technologie Webowe i Internet rzeczy.
 
-**Repozytorium (prywatne):** https://github.com/mehhas19/projekt-bigdata-fedysh
+**Repozytorium:** https://github.com/mehhas19/projekt-bigdata-fedysh
 
 ## Pytanie badawcze
 
