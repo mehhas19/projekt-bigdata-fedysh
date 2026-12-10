@@ -4,9 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#111827">
+<meta name="color-scheme" content="dark light">
 <title>Лічильник тапів</title>
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('tap-counter-theme'); } catch (_) {}
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
 <style>
-  :root { --bg:#111827; --fg:#f9fafb; --muted:#9ca3af; --accent:#6366f1; --accent2:#818cf8; --card:#1f2937; }
+  :root { --bg:#111827; --fg:#f9fafb; --muted:#9ca3af; --accent:#6366f1; --accent2:#818cf8; --card:#1f2937; --shadow:rgba(99,102,241,.45); }
+  :root[data-theme="light"] { --bg:#f3f4f6; --fg:#111827; --muted:#6b7280; --card:#ffffff; --shadow:rgba(99,102,241,.35); }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { height:100%; margin:0; }
   body {
@@ -23,7 +33,7 @@
     width:min(70vw,18rem); aspect-ratio:1; border-radius:50%; border:0; cursor:pointer;
     font-size:1.6rem; font-weight:700; color:#fff;
     background:radial-gradient(circle at 30% 30%,var(--accent2),var(--accent));
-    box-shadow:0 12px 30px rgba(99,102,241,.45), inset 0 -6px 12px rgba(0,0,0,.25);
+    box-shadow:0 12px 30px var(--shadow), inset 0 -6px 12px rgba(0,0,0,.25);
     transition:transform .06s, box-shadow .06s;
   }
   #tap:active, #tap.down { transform:scale(.95); box-shadow:0 6px 16px rgba(99,102,241,.4), inset 0 -3px 8px rgba(0,0,0,.3); }
@@ -32,17 +42,29 @@
     background:var(--card); color:var(--fg); border:0; border-radius:.75rem;
     padding:.75rem 1.25rem; font-size:1rem; cursor:pointer;
   }
+  :root[data-theme="light"] .row button { box-shadow:0 1px 3px rgba(0,0,0,.15); }
+  #theme, #sound { position:fixed; top:.75rem; right:.75rem; width:2.75rem; height:2.75rem; padding:0; border-radius:50%; font-size:1.25rem; background:var(--card); color:var(--fg); border:0; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.25); }
   .row button:active { opacity:.7; }
+  #sound { left:.75rem; right:auto; }
+  #count.done { color:#22c55e; }
+  .bar { width:min(70vw,18rem); height:.6rem; border-radius:1rem; background:var(--card); overflow:hidden; }
+  .bar[hidden] { display:none; }
+  #barFill { height:100%; width:0; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width .2s; }
+  #barFill.done { background:#22c55e; }
   .stats { color:var(--muted); font-size:.9rem; text-align:center; min-height:1.2em; }
   .hint { color:var(--muted); font-size:.75rem; }
 </style>
 </head>
 <body>
+  <button id="sound" type="button" aria-label="Звук"></button>
+  <button id="theme" type="button" aria-label="Змінити тему"></button>
   <h1>Лічильник тапів</h1>
   <div id="count" aria-live="polite">0</div>
+  <div class="bar" id="bar" hidden><div id="barFill"></div></div>
   <button id="tap" type="button" aria-label="Тап">ТАП</button>
   <div class="row">
     <button id="undo" type="button">↶ Відмінити</button>
+    <button id="goal" type="button">🎯 Ціль</button>
     <button id="reset" type="button">Скинути</button>
   </div>
   <div class="stats" id="stats"></div>
@@ -55,10 +77,13 @@
   const countEl = $('count'), statsEl = $('stats'), tapBtn = $('tap');
 
   // стан: лічильник + мітки часу тапів (для статистики)
-  let state = { count: 0, times: [] };
+  let state = { count: 0, times: [], goal: 0 };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && Number.isInteger(saved.count) && Array.isArray(saved.times)) state = saved;
+    if (saved && Number.isInteger(saved.count) && Array.isArray(saved.times)) {
+      state = saved;
+      if (!Number.isInteger(state.goal) || state.goal < 0) state.goal = 0;
+    }
   } catch (_) {}
 
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} };
@@ -70,19 +95,28 @@
       void countEl.offsetWidth; // перезапуск анімації
       countEl.classList.add('bump');
     }
+    // ціль і прогрес
+    const reached = state.goal > 0 && state.count >= state.goal;
+    $('bar').hidden = !state.goal;
+    $('barFill').style.width = state.goal ? Math.min(100, state.count / state.goal * 100) + '%' : '0';
+    $('barFill').classList.toggle('done', reached);
+    countEl.classList.toggle('done', reached);
+    $('goal').textContent = state.goal ? `🎯 Ціль: ${state.goal}` : '🎯 Ціль';
     // темп за останні 10 с
     const now = Date.now();
     const recent = state.times.filter(t => now - t <= 10000).length;
-    statsEl.textContent = state.count
-      ? `Темп: ${(recent / 10 * 60).toFixed(0)} тапів/хв (за останні 10 с)`
-      : '';
+    const pace = state.count ? `Темп: ${(recent / 10 * 60).toFixed(0)} тапів/хв (за останні 10 с)` : '';
+    statsEl.textContent = reached ? `Ціль досягнуто! 🎉 ${pace ? '· ' + pace : ''}` : pace;
   }
 
   function tap() {
     state.count++;
     state.times.push(Date.now());
     if (state.times.length > 500) state.times.shift();
-    if (navigator.vibrate) navigator.vibrate(10);
+    const hit = state.goal > 0 && state.count === state.goal;
+    if (navigator.vibrate) navigator.vibrate(hit ? [30, 40, 30, 40, 60] : 10);
+    if (hit) { beep(660, .12); setTimeout(() => beep(880, .12), 120); setTimeout(() => beep(1320, .2), 240); }
+    else beep(520, .05);
     save(); render(true);
   }
 
@@ -95,7 +129,7 @@
 
   function reset() {
     if (state.count && !confirm('Скинути лічильник?')) return;
-    state = { count: 0, times: [] };
+    state = { count: 0, times: [], goal: state.goal };
     save(); render(false);
   }
 
@@ -111,9 +145,59 @@
 
   document.addEventListener('keydown', e => {
     if (e.repeat) return;
-    if (e.code === 'Space' && document.activeElement !== tapBtn) { e.preventDefault(); tap(); }
+    if (e.code === 'Space' && document.activeElement === document.body) { e.preventDefault(); tap(); }
     else if (e.code === 'Backspace') { e.preventDefault(); undo(); }
   });
+
+  // звук (WebAudio, вимкнено за замовчуванням)
+  const soundBtn = $('sound');
+  let soundOn = false, ac = null;
+  try { soundOn = localStorage.getItem('tap-counter-sound') === '1'; } catch (_) {}
+  function beep(freq, dur) {
+    if (!soundOn) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(.15, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + dur);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + dur);
+    } catch (_) {}
+  }
+  function renderSound() {
+    soundBtn.textContent = soundOn ? '🔊' : '🔇';
+    soundBtn.title = soundOn ? 'Вимкнути звук' : 'Увімкнути звук';
+  }
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem('tap-counter-sound', soundOn ? '1' : '0'); } catch (_) {}
+    renderSound(); beep(520, .05);
+  });
+  renderSound();
+
+  // ціль
+  $('goal').addEventListener('click', () => {
+    const v = prompt('Ціль (кількість тапів). 0 або порожньо — без цілі:', state.goal || '');
+    if (v === null) return;
+    const n = parseInt(v, 10);
+    state.goal = Number.isInteger(n) && n > 0 ? Math.min(n, 1e9) : 0;
+    save(); render(false);
+  });
+
+  // тема: світла / темна, вибір зберігається
+  const root = document.documentElement, themeBtn = $('theme');
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  function applyTheme(t, persist) {
+    root.dataset.theme = t;
+    themeBtn.textContent = t === 'dark' ? '☀️' : '🌙';
+    themeBtn.title = t === 'dark' ? 'Світла тема' : 'Темна тема';
+    themeMeta.content = t === 'dark' ? '#111827' : '#f3f4f6';
+    if (persist) { try { localStorage.setItem('tap-counter-theme', t); } catch (_) {} }
+  }
+  applyTheme(root.dataset.theme, false);
+  themeBtn.addEventListener('click', () => applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark', true));
 
   render(false);
   setInterval(() => render(false), 2000); // оновлення темпу
