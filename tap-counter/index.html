@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#111827">
+<title>Лічильник тапів</title>
+<style>
+  :root { --bg:#111827; --fg:#f9fafb; --muted:#9ca3af; --accent:#6366f1; --accent2:#818cf8; --card:#1f2937; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; margin:0; }
+  body {
+    background:var(--bg); color:var(--fg);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:1.5rem; padding:1rem; user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  h1 { margin:0; font-size:1rem; font-weight:600; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; }
+  #count { font-size:clamp(4rem,22vw,9rem); font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
+  #count.bump { animation:bump .15s ease-out; }
+  @keyframes bump { 50% { transform:scale(1.08); } }
+  #tap {
+    width:min(70vw,18rem); aspect-ratio:1; border-radius:50%; border:0; cursor:pointer;
+    font-size:1.6rem; font-weight:700; color:#fff;
+    background:radial-gradient(circle at 30% 30%,var(--accent2),var(--accent));
+    box-shadow:0 12px 30px rgba(99,102,241,.45), inset 0 -6px 12px rgba(0,0,0,.25);
+    transition:transform .06s, box-shadow .06s;
+  }
+  #tap:active, #tap.down { transform:scale(.95); box-shadow:0 6px 16px rgba(99,102,241,.4), inset 0 -3px 8px rgba(0,0,0,.3); }
+  .row { display:flex; gap:.75rem; flex-wrap:wrap; justify-content:center; }
+  .row button {
+    background:var(--card); color:var(--fg); border:0; border-radius:.75rem;
+    padding:.75rem 1.25rem; font-size:1rem; cursor:pointer;
+  }
+  .row button:active { opacity:.7; }
+  .stats { color:var(--muted); font-size:.9rem; text-align:center; min-height:1.2em; }
+  .hint { color:var(--muted); font-size:.75rem; }
+</style>
+</head>
+<body>
+  <h1>Лічильник тапів</h1>
+  <div id="count" aria-live="polite">0</div>
+  <button id="tap" type="button" aria-label="Тап">ТАП</button>
+  <div class="row">
+    <button id="undo" type="button">↶ Відмінити</button>
+    <button id="reset" type="button">Скинути</button>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="hint">Пробіл / Enter — тап · Backspace — відмінити</div>
+
+<script>
+(() => {
+  const KEY = 'tap-counter-v1';
+  const $ = id => document.getElementById(id);
+  const countEl = $('count'), statsEl = $('stats'), tapBtn = $('tap');
+
+  // стан: лічильник + мітки часу тапів (для статистики)
+  let state = { count: 0, times: [] };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && Number.isInteger(saved.count) && Array.isArray(saved.times)) state = saved;
+  } catch (_) {}
+
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} };
+
+  function render(bump) {
+    countEl.textContent = state.count;
+    if (bump) {
+      countEl.classList.remove('bump');
+      void countEl.offsetWidth; // перезапуск анімації
+      countEl.classList.add('bump');
+    }
+    // темп за останні 10 с
+    const now = Date.now();
+    const recent = state.times.filter(t => now - t <= 10000).length;
+    statsEl.textContent = state.count
+      ? `Темп: ${(recent / 10 * 60).toFixed(0)} тапів/хв (за останні 10 с)`
+      : '';
+  }
+
+  function tap() {
+    state.count++;
+    state.times.push(Date.now());
+    if (state.times.length > 500) state.times.shift();
+    if (navigator.vibrate) navigator.vibrate(10);
+    save(); render(true);
+  }
+
+  function undo() {
+    if (!state.count) return;
+    state.count--;
+    state.times.pop();
+    save(); render(false);
+  }
+
+  function reset() {
+    if (state.count && !confirm('Скинути лічильник?')) return;
+    state = { count: 0, times: [] };
+    save(); render(false);
+  }
+
+  // pointerdown — миттєва реакція на мобільних (без затримки click)
+  tapBtn.addEventListener('pointerdown', e => { e.preventDefault(); tapBtn.classList.add('down'); tap(); });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev =>
+    tapBtn.addEventListener(ev, () => tapBtn.classList.remove('down')));
+  // клавіатура на кнопці (click без pointer, тобто detail === 0)
+  tapBtn.addEventListener('click', e => { if (e.detail === 0) tap(); });
+
+  $('undo').addEventListener('click', undo);
+  $('reset').addEventListener('click', reset);
+
+  document.addEventListener('keydown', e => {
+    if (e.repeat) return;
+    if (e.code === 'Space' && document.activeElement !== tapBtn) { e.preventDefault(); tap(); }
+    else if (e.code === 'Backspace') { e.preventDefault(); undo(); }
+  });
+
+  render(false);
+  setInterval(() => render(false), 2000); // оновлення темпу
+})();
+</script>
+</body>
+</html>
